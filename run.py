@@ -1,3 +1,4 @@
+from contextlib import suppress
 from datetime import datetime
 from os import environ as ENV
 
@@ -72,9 +73,9 @@ def getSignInfo(user_hash: str):
         )
     response.raise_for_status()
     info = response.json()
-    if not isinstance(info, dict):
-        raise ValueError("获取签到状态失败：响应格式无效")
-    return bool(info.get("issign"))
+    if not isinstance(info, dict) or info.get("issign") not in (False, True):
+        raise ValueError("获取签到状态失败：响应未返回有效的签到状态")
+    return bool(info["issign"])
 
 
 def signWithHash(user_hash: str):
@@ -109,6 +110,15 @@ def main():
     if getSignInfo(user_hash):
         return "已经签到过了"
 
+    with suppress(requests.exceptions.Timeout):
+        signWithHash(user_hash)
+        return "签到成功"
+
+    print("签到请求超时，查询今日签到状态")
+    if getSignInfo(user_hash):
+        return "已经签到过了"
+
+    print("今日尚未签到，重试一次")
     signWithHash(user_hash)
     return "签到成功"
 
